@@ -4,6 +4,7 @@ name: Glosa
 on:
   push:
     branches: [glosa]
+    paths-ignore: [.github/workflows/diagnose.yml, .github/glosa/tablas.py]
   workflow_dispatch:
 
 permissions:

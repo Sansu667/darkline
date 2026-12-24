@@ -1,0 +1,27 @@
+# Compares the delay-load tables of the build that crashed and the fixed one.
+name: Diagnose
+on:
+  push:
+    branches: [glosa]
+    paths: [.github/workflows/diagnose.yml, .github/glosa/tablas.py]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  tables:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download 51668291224 -R "$GITHUB_REPOSITORY" -n Glosa-windows -D old
+          gh run download 51683586561 -R "$GITHUB_REPOSITORY" -n Glosa-windows -D new
+          pip install -q pefile
+          python .github/glosa/tablas.py old/Glosa.exe new/Glosa.exe
