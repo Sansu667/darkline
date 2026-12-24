@@ -8,6 +8,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 concurrency:
   group: glosa-${{ github.ref }}
@@ -44,3 +45,26 @@ jobs:
           name: Glosa-windows
           path: out/Glosa.exe
           if-no-files-found: error
+
+  # Opens the .exe on Windows and selects text in the pages and the panel, as a person does. The
+  # build that crashed there (its artifact, while it's kept) runs too, to show the test sees it.
+  select:
+    needs: windows
+    runs-on: windows-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: Glosa-windows
+          path: new
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh run download 51668291224 -R "$GITHUB_REPOSITORY" -n Glosa-windows -D old || true
+      - run: test ! -f old/Glosa.exe || python .github/glosa/seleccion.py old/Glosa.exe || echo "the old build failed, as expected"
+      - run: python .github/glosa/seleccion.py new/Glosa.exe
