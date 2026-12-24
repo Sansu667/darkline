@@ -123,6 +123,7 @@ pub mod updater;
 #[path = "off/updater.rs"]
 pub mod updater;
 pub mod tab;
+pub mod translate;
 pub mod theme_color;
 pub mod tiles;
 pub mod tools;
@@ -234,7 +235,7 @@ pub fn view(s: &App, cx: &mut Cx<App>) -> El {
         .child(chrome::tab_bar(s, k, insets, strip_w))
         // Changing tab orientation replaces the body's parent. An exiting copy would
         // paint its old paper over the live page while the GPU slot has already moved.
-        .child(rail::body(s, k, cx.window_size(), cx.layout_with("body", |r| r[1]).unwrap_or(chrome::titlebar_h(text_scale)), viewer::viewer(s, k, dark)).transition(rune::Transition::none()));
+        .child(rail::body(s, k, cx.window_size(), cx.layout_with("body", |r| r[1]).unwrap_or(chrome::titlebar_h(text_scale)), translate::view::beside(s, dark, cx.window_size().0, viewer::viewer(s, k, dark))).transition(rune::Transition::none()));
     let root = files::drop_target(root);
     // Linux has no native pop-up menus: Rune hands them over and rune-kit draws them.
     let mut layer = Vec::new();

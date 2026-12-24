@@ -814,6 +814,7 @@ pub fn poll(s: &mut App, now: f64, tx: &mut Tx) -> bool {
     changed |= crate::agents::poll(s, tx);
     changed |= crate::synctex::poll(s, tx);
     changed |= crate::reading::poll(s, tx);
+    changed |= crate::translate::poll(s, tx);
     changed |= crate::reading::images::poll(s, tx);
     changed |= crate::media::poll(s, tx);
     // Presentation's rendered pages, its timers and its transitions (src/present.rs).

@@ -3,12 +3,12 @@
 //! AGENTS.md before renaming.
 
 /// Display name: window title, app menu, bundle name.
-pub const NAME: &str = "Darkline";
+pub const NAME: &str = "Glosa";
 
 /// Reverse-DNS identifier: the macOS bundle identifier, the Linux app id (Wayland `app_id`,
 /// X11 `WM_CLASS`, the .desktop file and icon names), and the folder id for config, state and
 /// caches (`rune::dirs::AppDirs`).
-pub const BUNDLE_ID: &str = "anomaly.darkline";
+pub const BUNDLE_ID: &str = "sansu667.glosa";
 
 /// Prefix for environment variables the app reads (`READER_TRACE`): generic, so a rename never
 /// touches them.

@@ -705,6 +705,7 @@ pub fn toolbar(s: &App, k: &Kit) -> El {
         // Reading mode, beside where the pages are.
         if !narrow {
             lead = lead.child(crate::reading::view::toggle(s, tk, crate::tools::labels(s, tk)));
+            lead = lead.child(crate::translate::view::button(s, tk));
         }
         // Undo and Redo, each only while there's a step to take (no greyed-out buttons): with
         // only Redo left, Undo's place stays, so Redo never slides under the pointer that took

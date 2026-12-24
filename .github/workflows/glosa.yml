@@ -1,0 +1,48 @@
+# Checks the app and builds it for Windows. The .exe is the run's "Glosa-windows" artifact.
+name: Glosa
+
+on:
+  push:
+    branches: [glosa]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: glosa-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 180
+    defaults:
+      run:
+        shell: bash
+    env:
+      RUSTUP_TOOLCHAIN: "1.99.1"
+      CARGO_INCREMENTAL: "0"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install 1.99.1 --profile minimal
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: glosa-${{ hashFiles('Cargo.lock') }}-${{ github.sha }}
+          restore-keys: glosa-${{ hashFiles('Cargo.lock') }}-
+      # The errors first, in minutes, before the long build.
+      - run: cargo check --locked --release -p reader-desktop
+      - run: cargo test --locked --release -p reader-desktop --lib translate
+      - run: cargo build --locked --release -p reader-desktop
+      - run: mkdir -p out && cp target/release/reader-desktop.exe out/Glosa.exe
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Glosa-windows
+          path: out/Glosa.exe
+          if-no-files-found: error

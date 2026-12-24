@@ -1694,6 +1694,16 @@ mobile-restored-first = Se han restaurado los cambios de la última vez. Vuelve 
 mobile-insert-failed = No se pudieron añadir páginas de “{ $name }”
 mobile-details = Detalles
 
+translate-panel = Traducción al español
+translate-short = Español
+translate-working = Traduciendo…
+translate-missing = No se encontró Claude Code. Instálalo y vuelve a intentarlo.
+translate-signed-out = Claude Code no tiene la sesión iniciada. Abre una terminal, ejecuta “claude auth login” y vuelve a intentarlo.
+translate-limit = Por ahora se agotó el límite de tu plan de Claude. Vuelve a intentarlo cuando se renueve.
+translate-slow = Claude Code tardó demasiado en responder.
+translate-failed = No se pudo traducir esta página.
+translate-retry = Reintentar
+
 reading-mode = Modo lectura
 reading-bigger = Texto más grande
 reading-smaller = Texto más pequeño

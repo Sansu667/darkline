@@ -2993,6 +2993,18 @@ agents-update-failed = Couldn’t update OpenCode: { $reason }
 # The restart failed; $reason is OpenCode's own message, in English.
 agents-restart-failed = Couldn’t restart the OpenCode server: { $reason }
 
+# The Spanish panel beside the pages (src/translate): the command's name and its button's tooltip.
+translate-panel = Spanish translation
+# Its toolbar button: the language's name in itself.
+translate-short = Español
+translate-working = Translating…
+translate-missing = Couldn’t find Claude Code. Install it, then try again.
+translate-signed-out = Claude Code isn’t signed in. Open a terminal, run “claude auth login”, then try again.
+translate-limit = Your Claude plan’s limit is used up for now. Try again when it resets.
+translate-slow = Claude Code took too long to answer.
+translate-failed = Couldn’t translate this page.
+translate-retry = Try again
+
 # Reading mode: the document as one column of text. The command and the toolbar's control's name.
 reading-mode = Reading mode
 # View menu, in reading mode: the text a size up or down (⌘+ and ⌘− do it too).

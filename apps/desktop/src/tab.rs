@@ -74,6 +74,8 @@ pub struct Tab {
     pub js: crate::js::Scripts,
     /// Reading mode: the document as a column of text (reading/).
     pub reading: crate::reading::Reading,
+    /// The Spanish panel beside the pages (translate/).
+    pub translate: crate::translate::Translate,
     /// The page's 3D viewport, its model cache and the decode behind it (scene3d). Allocations
     /// wait until a page has a 3D annotation.
     pub scene3d: crate::scene3d::TabScene3D,
@@ -117,6 +119,7 @@ impl Tab {
             damaged: None,
             js: Default::default(),
             reading: Default::default(),
+            translate: Default::default(),
             scene3d: Default::default(),
             pending_remote_dest: None,
             approved_gotor: HashSet::new(),
