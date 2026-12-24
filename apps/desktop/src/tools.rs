@@ -163,7 +163,7 @@ fn ends_as(s: &App, k: &Kit, labels: bool, narrow: bool, zoom: f32) -> (f32, f32
     // Undo and Redo, outside Reading mode: their room is kept while they're hidden, so the
     // first edit doesn't change what fits (`chrome::toolbar`).
     let history = if s.tab().is_some_and(|t| t.reading.on) { 0.0 } else { 2.0 * step };
-    let lead = 6.0 + step + button_w(k, &format!("{n} / {n}"), false) + 2.0 + signatures + read + history;
+    let lead = 6.0 + step + button_w(k, &format!("{n} / {n}"), false) + 2.0 + signatures + read + button_w(k, t::translate_short(), false) + 2.0 + history;
     // Page layout, Find and ⋯, with zoom out and in and Notes when there's room; the zoom between.
     let notes = match crate::edit::notes::count(s) {
         _ if narrow => 0.0,
@@ -190,7 +190,7 @@ fn fit(s: &App, k: &Kit, tools: &[&'static Command]) -> (bool, usize) {
     }
     let room = |labels: bool| {
         let (lead, trail) = ends(s, k, labels);
-        s.canvas[0] - lead - trail - 16.0
+        s.canvas[0] + s.translate_w.get() - lead - trail - 16.0
     };
     let all = |labels: bool| tools.iter().map(|e| tool_w(k, e, labels)).sum::<f32>();
     if !s.hide_labels {

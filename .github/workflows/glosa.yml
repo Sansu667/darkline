@@ -36,8 +36,6 @@ jobs:
             target
           key: glosa-${{ hashFiles('Cargo.lock') }}-${{ github.sha }}
           restore-keys: glosa-${{ hashFiles('Cargo.lock') }}-
-      # The errors first, in minutes, before the long build.
-      - run: cargo check --locked --release -p reader-desktop
       - run: cargo test --locked --release -p reader-desktop --lib translate
       - run: cargo build --locked --release -p reader-desktop
       - run: mkdir -p out && cp target/release/reader-desktop.exe out/Glosa.exe

@@ -207,7 +207,7 @@ pub fn viewport_in_scaled(window: (f32, f32), sidebar: bool, row: bool, large_ic
 /// (the same mount phase as the presentation stage). Wrapping rows need measurement.
 fn resize(s: &App, window: (f32, f32), sidebar: bool, right_width: f32) -> Option<El> {
     let tab = s.tab()?;
-    if s.canvas[0] <= 0.0 || tab.doc.is_none() || tab.reading.on {
+    if s.canvas[0] <= 0.0 || tab.doc.is_none() || tab.reading.on || crate::translate::shown(s) {
         return None;
     }
     let mut canvas = viewport_in_scaled(window, sidebar, false, s.large_icons, s.observed_text_scale.get());
@@ -636,7 +636,7 @@ pub fn goto_field(s: &App, k: &Kit, return_to: impl Into<String>) -> El {
 /// A frame too narrow for the toolbar's zoom − and +, Reading mode's button and Notes (in ⋯ then):
 /// with them, its leading end would clip Reading mode's button out of sight (`tools::wide_w`).
 pub fn narrow_frame(s: &App) -> bool {
-    s.canvas[0] > 0.0 && s.canvas[0] < crate::tools::wide_w(s, toolbar_kit(false, s.large_icons))
+    s.canvas[0] > 0.0 && s.canvas[0] + s.translate_w.get() < crate::tools::wide_w(s, toolbar_kit(false, s.large_icons))
 }
 
 /// The toolbar starts with the sidebar toggle, page, Read, Undo and Redo. The tool group
@@ -705,8 +705,9 @@ pub fn toolbar(s: &App, k: &Kit) -> El {
         // Reading mode, beside where the pages are.
         if !narrow {
             lead = lead.child(crate::reading::view::toggle(s, tk, crate::tools::labels(s, tk)));
-            lead = lead.child(crate::translate::view::button(s, tk));
         }
+        // Whatever the width: it's what the app is for.
+        lead = lead.child(crate::translate::view::button(s, tk));
         // Undo and Redo, each only while there's a step to take (no greyed-out buttons): with
         // only Redo left, Undo's place stays, so Redo never slides under the pointer that took
         // the last step back. Their room is kept either way (`tools::ends_as`).
@@ -2218,10 +2219,10 @@ mod tests {
             rt.frame(0.0);
 
             // Default icons and Large icons both center the tool group evenly between Read and Page layout.
-            assert_centered(&rt, "reading-toggle", "default icons, no edits");
+            assert_centered(&rt, "translate-toggle", "default icons, no edits");
             rt.update(|s, _| s.large_icons = true);
             rt.frame(1.0 / 60.0);
-            assert_centered(&rt, "reading-toggle", "large icons, no edits");
+            assert_centered(&rt, "translate-toggle", "large icons, no edits");
 
             // Showing the "Saved HH:MM" receipt inside the left spacer doesn't shift the tool group.
             let group_before_save = rect(&rt, "tool-group");

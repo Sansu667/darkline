@@ -10,15 +10,17 @@ use rune_kit::{Button, ButtonVariant, ControlSize, Kit, ScrollBar};
 /// The viewer with the panel at its side. `window` is the window's width.
 pub fn beside(s: &App, dark: bool, window: f32, viewer: El) -> El {
     if !super::shown(s) {
+        s.translate_w.set(0.0);
         return viewer;
     }
     let width = (window * 0.42).clamp(280.0, 620.0).round();
+    s.translate_w.set(width);
     row()
         .key("translate-split")
         .grow(1.0)
         .w_full()
         .min_h(0.0)
-        .child(col().key("translate-viewer").grow(1.0).shrink().min_w(0.0).h_full().child(viewer))
+        .child(col().key("translate-viewer").w(0.0).grow(1.0).min_w(0.0).h_full().child(viewer))
         .child(panel(s, dark).w(width).h_full())
 }
 

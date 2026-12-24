@@ -226,33 +226,21 @@ fn work(doc: &Document, page: usize, pass: Option<Arc<Pass>>, tx: &Sender<Msg>) 
         }
     };
     let flow = reader_export::flow(doc, &[page], &pass, &cancel).map_err(failed)?;
+    let blocks: Vec<Found> = flow.blocks.iter().filter_map(|b| found(b, page)).collect();
     let mut texts: Vec<String> = Vec::new();
     let mut raw: Vec<Raw> = Vec::new();
-    for b in &flow.blocks {
-        let words = crate::reading::plain(&b.block);
-        let kind = match &b.block {
-            Block::Page { .. } => continue,
-            Block::Title(_) => Some(Kind::Title),
-            Block::Heading { .. } => Some(Kind::Heading),
-            Block::Para(_) => Some(Kind::Para),
-            Block::Caption(_) => Some(Kind::Caption),
-            Block::Footnote { .. } => Some(Kind::Note),
-            Block::List { .. } => Some(Kind::List),
-            Block::Code(_) | Block::Table { .. } | Block::Figure { .. } => None,
-        };
-        match kind.filter(|_| !formula(&words)) {
-            Some(_) if words.trim().is_empty() => {}
-            Some(kind) => {
+    for b in joined(blocks) {
+        match b {
+            Found { what: What::Prose(kind) | What::Scrap(kind), words, .. } => {
                 raw.push(Raw::Text(kind, texts.len()));
                 texts.push(words);
             }
-            None => {
-                let lines = b.source.iter().filter(|s| s.page == page).map(|s| s.rect).reduce(|a, r| a.union(&r));
-                let rect = b.region.filter(|(p, _)| *p == page).map(|(_, r)| r).or(lines);
-                if let Some((bitmap, width)) = rect.and_then(|r| crop(doc, page, r, &cancel)) {
+            Found { rect: Some(rect), .. } => {
+                if let Some((bitmap, width)) = crop(doc, page, rect, &cancel) {
                     raw.push(Raw::Picture(bitmap, width));
                 }
             }
+            _ => {}
         }
     }
     let _ = tx.send(Msg::Read(page, raw));
@@ -284,6 +272,100 @@ fn crop(doc: &Document, page: usize, rect: Rect, cancel: &CancelToken) -> Option
     doc.render(&req, cancel).ok().map(|b| (b, r.width()))
 }
 
+/// A block of the flow, as the panel takes it.
+#[derive(Clone, Debug, PartialEq)]
+struct Found {
+    what: What,
+    words: String,
+    /// Where it is on the page.
+    rect: Option<Rect>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum What {
+    Prose(Kind),
+    /// No word in it ("1 2n", "0"): a piece of the formula it stands beside, else prose.
+    Scrap(Kind),
+    Formula,
+    /// A table, a figure, code.
+    Drawn,
+}
+
+fn found(b: &reader_export::FlowBlock, page: usize) -> Option<Found> {
+    let words = match &b.block {
+        // Its numbers and bullets too, which the column draws beside the text.
+        Block::List { ordered, items } => {
+            let line = |(depth, number, text): &(u8, Option<u32>, reader_export::Inline)| {
+                let mark = number.filter(|_| *ordered).map_or("•".to_string(), |n| format!("{n}."));
+                format!("{}{mark} {}", "    ".repeat(usize::from(*depth)), reader_export::plain(text))
+            };
+            items.iter().map(line).collect::<Vec<_>>().join("\n")
+        }
+        b => crate::reading::plain(b),
+    };
+    let kind = match &b.block {
+        Block::Page { .. } => return None,
+        Block::Title(_) => Some(Kind::Title),
+        Block::Heading { .. } => Some(Kind::Heading),
+        Block::Para(_) => Some(Kind::Para),
+        Block::Caption(_) => Some(Kind::Caption),
+        Block::Footnote { .. } => Some(Kind::Note),
+        Block::List { .. } => Some(Kind::List),
+        Block::Code(_) | Block::Table { .. } | Block::Figure { .. } => None,
+    };
+    let what = match kind {
+        None => What::Drawn,
+        Some(_) if words.trim().is_empty() => return None,
+        Some(_) if formula(&words) => What::Formula,
+        Some(k) if in_words(&words) == 0 && words.chars().count() <= 40 => What::Scrap(k),
+        Some(k) => What::Prose(k),
+    };
+    let lines = b.source.iter().filter(|s| s.page == page).map(|s| s.rect).reduce(|a, r| a.union(&r));
+    Some(Found { what, words, rect: b.region.filter(|(p, _)| *p == page).map(|(_, r)| r).or(lines) })
+}
+
+/// The flow gives a tall formula in pieces (a sum, each fraction, an integral's limits): those
+/// next to each other on the page are one picture, at the first one's place.
+fn joined(blocks: Vec<Found>) -> Vec<Found> {
+    // Within a formula's own spaces across, and a line of an aligned one down: not over to the
+    // next column.
+    let near = |a: &Rect, b: &Rect| a.inflate(50.0, 8.0).intersects(b);
+    let mut out: Vec<Found> = Vec::new();
+    let mut rest = blocks.into_iter().peekable();
+    while rest.peek().is_some() {
+        let mut run: Vec<Found> = Vec::new();
+        while let Some(b) = rest.next_if(|b| matches!(b.what, What::Formula | What::Scrap(_)) && b.rect.is_some()) {
+            run.push(b);
+        }
+        // Grown from each formula by what touches it, until nothing more does.
+        while let Some(i) = run.iter().position(|b| b.what == What::Formula) {
+            let mut rect = run[i].rect.unwrap_or(Rect::EMPTY);
+            let mut mine = vec![false; run.len()];
+            mine[i] = true;
+            while let Some(n) = (0..run.len()).find(|&n| !mine[n] && run[n].rect.is_some_and(|r| near(&rect, &r))) {
+                mine[n] = true;
+                rect = rect.union(&run[n].rect.unwrap_or(rect));
+            }
+            let first = mine.iter().position(|m| *m).unwrap_or(i);
+            // `Drawn`: done, so the next turn looks for another formula.
+            run[first] = Found { what: What::Drawn, words: String::new(), rect: Some(rect) };
+            let mut n = 0;
+            run.retain(|_| {
+                n += 1;
+                !mine[n - 1] || n - 1 == first
+            });
+        }
+        out.append(&mut run);
+        out.extend(rest.next());
+    }
+    out
+}
+
+/// How many of its characters are in words (three letters or more).
+fn in_words(text: &str) -> usize {
+    text.split(|c: char| !c.is_alphabetic()).map(|w| w.chars().count()).filter(|n| *n >= 3).sum()
+}
+
 /// A displayed formula, not prose: it has mathematics in it and few of its characters are in
 /// words. A guess, on purpose a careful one: prose with symbols among it is translated, and the
 /// translator copies the symbols.
@@ -293,13 +375,12 @@ fn formula(text: &str) -> bool {
     if all == 0 || all > 400 || !text.chars().any(math) {
         return false;
     }
-    let words: usize = text.split(|c: char| !c.is_alphabetic()).map(|w| w.chars().count()).filter(|n| *n >= 3).sum();
-    (words as f32) < all as f32 * 0.35
+    (in_words(text) as f32) < all as f32 * 0.35
 }
 
 #[cfg(test)]
 mod tests {
-    use super::formula;
+    use super::*;
 
     #[test]
     fn formulas_are_told_from_prose() {
@@ -309,5 +390,22 @@ mod tests {
         for p in ["Let f = g be a continuous function on the interval.", "3.2 Truth", "Hence A ⊆ B whenever x ∈ A implies x ∈ B for every x.", ""] {
             assert!(!formula(p), "{p}");
         }
+    }
+
+    #[test]
+    fn a_formula_in_pieces_is_one_picture() {
+        let at = |what, words: &str, x: f32, y: f32| Found { what, words: words.into(), rect: Some(Rect::new(x, y, x + 20.0, y + 12.0)) };
+        let scrap = What::Scrap(Kind::Para);
+        let out = joined(vec![
+            at(What::Prose(Kind::Para), "Then", 100.0, 100.0),
+            at(scrap, "1 2i", 100.0, 200.0),
+            at(What::Formula, "= 2 -", 130.0, 204.0),
+            at(scrap, "0", 180.0, 208.0),
+            at(scrap, "12", 100.0, 500.0),
+            at(What::Prose(Kind::Para), "So", 100.0, 300.0),
+        ]);
+        let whats: Vec<What> = out.iter().map(|b| b.what).collect();
+        assert_eq!(whats, [What::Prose(Kind::Para), What::Drawn, scrap, What::Prose(Kind::Para)]);
+        assert_eq!(out[1].rect, Some(Rect::new(100.0, 200.0, 200.0, 220.0)));
     }
 }

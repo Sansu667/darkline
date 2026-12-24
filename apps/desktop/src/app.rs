@@ -177,6 +177,9 @@ pub struct App {
     pub text_scale: f32,
     /// The system text scale the last view saw.
     pub observed_text_scale: std::cell::Cell<f32>,
+    /// The Spanish panel's width as last drawn (`translate::view::beside`): the toolbar runs over
+    /// it, so it has `canvas` and this.
+    pub translate_w: std::cell::Cell<f32>,
     pub waker: Option<Waker>,
     #[cfg(feature = "fs")]
     pub(crate) watcher: crate::files::watch::Watcher,
@@ -446,6 +449,7 @@ pub fn init_with(headless: bool) -> App {
         scale: 2.0,
         text_scale: 1.0,
         observed_text_scale: std::cell::Cell::new(1.0),
+        translate_w: std::cell::Cell::new(0.0),
         waker: None,
         #[cfg(feature = "fs")]
         watcher: Default::default(),
