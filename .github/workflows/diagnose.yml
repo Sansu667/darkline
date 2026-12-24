@@ -1,0 +1,55 @@
+# Names the function at a crash's offset in a released Glosa.exe, from that build's own symbols.
+name: Diagnose
+
+on:
+  push:
+    branches: [glosa]
+    paths: [.github/workflows/diagnose.yml]
+
+permissions:
+  contents: read
+  actions: read
+
+env:
+  BUILD_SHA: 7064bead033b01710c630625edab36ab2bf20f87
+  BUILD_RUN: "51668291224"
+  OFFSET: "0x5ab6bbf"
+
+jobs:
+  symbol:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.BUILD_SHA }}
+          persist-credentials: false
+      - uses: actions/cache/restore@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: glosa-${{ hashFiles('Cargo.lock') }}-${{ env.BUILD_SHA }}
+      - name: The released exe
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download "$BUILD_RUN" -R "$GITHUB_REPOSITORY" -n Glosa-windows -D released
+          sha256sum released/Glosa.exe target/release/reader-desktop.exe || true
+          ls -la target/release/*.pdb target/release/*.exe target/release/deps/reader_desktop*.pdb || true
+      - name: The function
+        run: |
+          RUSTUP_TOOLCHAIN=1.99.1 rustup toolchain install 1.99.1 --profile minimal -c llvm-tools
+          bin=$(cygpath -u "$(RUSTUP_TOOLCHAIN=1.99.1 rustc --print sysroot)")/lib/rustlib/x86_64-pc-windows-msvc/bin
+          sym="/c/Program Files/LLVM/bin/llvm-symbolizer.exe"
+          for d in 0x5ab6bbf 0x5ab6b00 0x5ab6a00 0x5ab6c80; do
+            echo "== $d"; "$sym" --relative-address --obj=target/release/reader-desktop.exe "$d" || true
+          done
+          "$bin/llvm-readobj.exe" --file-headers --sections target/release/reader-desktop.exe | grep -E "ImageBase|Name:|VirtualAddress|VirtualSize" | head -40
+          base=$("$bin/llvm-readobj.exe" --file-headers target/release/reader-desktop.exe | grep ImageBase | awk '{print $2}')
+          at=$((base + OFFSET))
+          "$bin/llvm-objdump.exe" -d --no-show-raw-insn --start-address=$((at - 0x180)) --stop-address=$((at + 0x60)) target/release/reader-desktop.exe || true
