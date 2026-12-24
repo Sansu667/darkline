@@ -4,7 +4,7 @@ use super::{Kind, Page, Piece, State, Trouble};
 use crate::app::App;
 use crate::reading::view::{Ink, body, ink};
 use reader_i18n::t;
-use rune::{Color, El, ScrollSpec, col, el, row, text};
+use rune::{Color, El, ScrollSpec, Span, col, el, row, text};
 use rune_kit::{Button, ButtonVariant, ControlSize, Kit, ScrollBar};
 
 /// The viewer with the panel at its side. `window` is the window's width.
@@ -95,12 +95,35 @@ fn content(p: &Page, st: &crate::reading::Style, i: &Ink, k: &Kit, mut out: El) 
                 font.size = em * scale;
                 font.weight = weight;
                 font.line_height = (font.size * 1.5).round();
-                let words = texts.get(*at).cloned().unwrap_or_default();
-                text(words).key(format!("translate-{n}")).font(font).color(color).wrap_anywhere().selectable(true).selection_color(i.selection).w_full().mt(em * above).mb(em * 0.7)
+                let (words, spans) = italics(texts.get(*at).map_or("", String::as_str));
+                text(words).spans(spans).key(format!("translate-{n}")).font(font).color(color).wrap_anywhere().selectable(true).selection_color(i.selection).w_full().mt(em * above).mb(em * 0.7)
             }
         });
     }
     out
+}
+
+/// `(*boxplot*)`, how the translator marks an original term, as `(boxplot)` in italics. Only just
+/// inside parentheses: elsewhere an asterisk is the text's own (a product, a note's mark).
+fn italics(s: &str) -> (String, Vec<Span>) {
+    let (mut out, mut spans, mut rest) = (String::new(), Vec::new(), s);
+    while let Some(a) = rest.find("(*") {
+        let term = &rest[a + 2..];
+        let end = term.find("*)").filter(|&e| e > 0 && !term[..e].contains(['*', '(', ')', '\n']));
+        out.push_str(&rest[..=a]);
+        match end {
+            Some(e) => {
+                let from = out.len();
+                out.push_str(&term[..e]);
+                spans.push(Span::new(from, out.len()).italic());
+                out.push(')');
+                rest = &term[e + 2..];
+            }
+            None => rest = &rest[a + 1..],
+        }
+    }
+    out.push_str(rest);
+    (out, spans)
 }
 
 fn trouble(why: Trouble, i: &Ink, k: &Kit) -> El {
@@ -116,4 +139,17 @@ fn trouble(why: Trouble, i: &Ink, k: &Kit) -> El {
         .gap(12.0)
         .child(text(words).color(i.text).wrap())
         .child(row().child(Button::new(t::translate_retry()).variant(ButtonVariant::Ghost).control_size(ControlSize::Small).on_press(super::retry).build(k)))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::italics;
+
+    #[test]
+    fn original_terms_lose_their_asterisks() {
+        let (s, spans) = italics("caja (*boxplot*) y a(*b) o 2 * 3 (*)");
+        assert_eq!(s, "caja (boxplot) y a(*b) o 2 * 3 (*)");
+        assert_eq!(spans.len(), 1);
+        assert_eq!(italics("(*uno*) (*dos*)").0, "(uno) (dos)");
+    }
 }
